@@ -104,7 +104,7 @@ class CampaignExecutorService : Service() {
 
     override fun onDestroy() {
         cancelAllTimers()
-        audioController.restoreAfterCall(TeleAgentInCallService.getInstance())
+        audioController.restoreCampaignVolumes(TeleAgentInCallService.getInstance())
         releaseWakeLock()
         if (instanceRef?.get() === this) {
             instanceRef = null
@@ -144,6 +144,7 @@ class CampaignExecutorService : Service() {
                     )
                     snapshot = snap
                     stateStore.saveSnapshot(snap)
+                    audioController.snapshotCampaignVolumes()
                     startForegroundCompat(buildNotification(snap))
                     startNextCallOrFinish()
                 }
@@ -204,7 +205,7 @@ class CampaignExecutorService : Service() {
                         updated.audioMode,
                         TeleAgentInCallService.getInstance(),
                     )
-                    audioController.updatePlaybackGain(updated.playbackGain)
+                    audioController.updatePlaybackGain(updated.audioMode, updated.playbackGain)
                 }
                 emitSnapshot(updated)
             }
@@ -343,6 +344,7 @@ class CampaignExecutorService : Service() {
 
         audioController.startAudioPlayback(
             filePath = snap.recordingPath,
+            mode = snap.audioMode,
             gainPercent = snap.playbackGain,
             onTick = { playedMs, totalMs ->
                 val cur = snapshot ?: return@startAudioPlayback
@@ -730,6 +732,7 @@ class CampaignExecutorService : Service() {
 
     private fun pauseCampaignNow(reason: String) {
         cancelAllTimers()
+        audioController.restoreCampaignVolumes(TeleAgentInCallService.getInstance())
         releaseWakeLock()
         val snap = snapshot ?: return
         val paused = snap.copy(
@@ -765,6 +768,7 @@ class CampaignExecutorService : Service() {
         )
         snapshot = resumed
         stateStore.saveSnapshot(resumed)
+        audioController.snapshotCampaignVolumes()
         startForegroundCompat(buildNotification(resumed))
         startNextCallOrFinish()
     }
@@ -816,7 +820,7 @@ class CampaignExecutorService : Service() {
 
     private fun finalizeCompleted(base: ActiveCampaignSnapshot) {
         cancelAllTimers()
-        audioController.restoreAfterCall(TeleAgentInCallService.getInstance())
+        audioController.restoreCampaignVolumes(TeleAgentInCallService.getInstance())
         releaseWakeLock()
         val done = base.copy(
             status = TeleAgentConfig.STATUS_COMPLETED,
@@ -840,7 +844,7 @@ class CampaignExecutorService : Service() {
 
     private fun finalizeCancelled(base: ActiveCampaignSnapshot) {
         cancelAllTimers()
-        audioController.restoreAfterCall(TeleAgentInCallService.getInstance())
+        audioController.restoreCampaignVolumes(TeleAgentInCallService.getInstance())
         releaseWakeLock()
         val cancelled = base.copy(
             status = TeleAgentConfig.STATUS_CANCELLED,

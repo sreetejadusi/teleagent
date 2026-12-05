@@ -19,7 +19,7 @@ import '../../domain/usecases/export_data_usecase.dart';
 import '../../domain/usecases/import_contacts_usecase.dart';
 
 class ServiceLocator {
-  final HiveDatabase database;
+  final HiveDatabase? database;
   late final ContactsRepository contactsRepository;
   late final RecordingsRepository recordingsRepository;
   late final CampaignsRepository campaignsRepository;
@@ -32,16 +32,35 @@ class ServiceLocator {
   late final CalculateCampaignAnalyticsUseCase calculateAnalyticsUseCase;
   late final ExportDataUseCase exportDataUseCase;
 
-  ServiceLocator._(this.database) {
-    contactsRepository = HiveContactsRepository(database.contactsBox);
-    recordingsRepository = HiveRecordingsRepository(database.recordingsBox);
-    campaignsRepository = HiveCampaignsRepository(database.campaignsBox);
-    logsRepository = HiveLogsRepository(database.campaignLogsBox);
-    settingsRepository = HiveSettingsRepository(database.settingsBox);
+  ServiceLocator._(HiveDatabase db) : database = db {
+    contactsRepository = HiveContactsRepository(db.contactsBox);
+    recordingsRepository = HiveRecordingsRepository(db.recordingsBox);
+    campaignsRepository = HiveCampaignsRepository(db.campaignsBox);
+    logsRepository = HiveLogsRepository(db.campaignLogsBox);
+    settingsRepository = HiveSettingsRepository(db.settingsBox);
     nativeTelephonyRepository =
         NativeTelephonyRepositoryImpl(NativeTelephonyDataSource());
     exportRepository = ExportRepositoryImpl();
 
+    importContactsUseCase = ImportContactsUseCase(contactsRepository);
+    calculateAnalyticsUseCase = const CalculateCampaignAnalyticsUseCase();
+    exportDataUseCase = ExportDataUseCase(
+      exportRepository: exportRepository,
+      campaignsRepository: campaignsRepository,
+      logsRepository: logsRepository,
+      contactsRepository: contactsRepository,
+    );
+  }
+
+  ServiceLocator.testing({
+    required this.contactsRepository,
+    required this.recordingsRepository,
+    required this.campaignsRepository,
+    required this.logsRepository,
+    required this.settingsRepository,
+    required this.nativeTelephonyRepository,
+    required this.exportRepository,
+  }) : database = null {
     importContactsUseCase = ImportContactsUseCase(contactsRepository);
     calculateAnalyticsUseCase = const CalculateCampaignAnalyticsUseCase();
     exportDataUseCase = ExportDataUseCase(

@@ -38,6 +38,31 @@ class _CallLogsPageState extends State<CallLogsPage> {
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
               child: Column(
                 children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          state.campaignIdFilter == null
+                              ? 'All Campaigns (${state.filteredLogs.length} logs)'
+                              : '${campaignMap[state.campaignIdFilter]?.name ?? "Campaign"} (${state.filteredLogs.length} logs)',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      if (state.campaignIdFilter != null)
+                        TextButton(
+                          onPressed: () => context
+                              .read<LogsBloc>()
+                              .add(const CampaignFilterChanged(null)),
+                          child: const Text('Show All Campaigns'),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
                   TextField(
                     controller: _searchController,
                     onChanged: (v) =>

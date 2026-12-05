@@ -153,6 +153,15 @@ class SettingsExportPage extends StatelessWidget {
                             );
                       },
                     ),
+                    Text(
+                      'TeleAgent automatically locks STREAM_MUSIC volume (45% Wired / 85% Speakerphone), forces Mono downmix + Speech Clarity EQ, and restores your phone volumes when paused or done.',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        height: 1.35,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
                     Row(
                       children: [
                         Expanded(
@@ -172,8 +181,8 @@ class SettingsExportPage extends StatelessWidget {
                             ),
                             label: Text(
                               state.isTestingAudio
-                                  ? 'Stop Audio Test'
-                                  : 'Test Loopback Audio',
+                                  ? 'Stop Clarity Test'
+                                  : 'Test Loopback Clarity',
                             ),
                           ),
                         ),

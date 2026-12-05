@@ -91,18 +91,24 @@ void main() {
     final recent = recordingsRepo.getAllRecentFirst();
     expect(recent.first.id, 'r2');
 
+    await recordingsRepo.rename('r1', 'Renamed Intro Clip');
+    expect(recordingsRepo.getById('r1')?.title, 'Renamed Intro Clip');
+    await recordingsRepo.delete('r1');
+    expect(recordingsRepo.getById('r1'), isNull);
+
     final settingsRepo = HiveSettingsRepository(db.settingsBox);
+    expect(settingsRepo.getSettings().calibratedGainPercent, 45);
     await settingsRepo.saveSettings(
       const AppSettingsEntity(
         audioInjectionMode: AudioInjectionMode.speakerphone,
-        calibratedGainPercent: 80,
+        calibratedGainPercent: 85,
       ),
     );
     expect(
       settingsRepo.getSettings().audioInjectionMode,
       AudioInjectionMode.speakerphone,
     );
-    expect(settingsRepo.getSettings().calibratedGainPercent, 80);
+    expect(settingsRepo.getSettings().calibratedGainPercent, 85);
 
     final campaignsRepo = HiveCampaignsRepository(db.campaignsBox);
     final logsRepo = HiveLogsRepository(db.campaignLogsBox);

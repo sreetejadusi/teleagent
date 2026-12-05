@@ -170,7 +170,7 @@ class _CampaignDetailView extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     const Text(
-                      'Per-Number Breakdown',
+                      'Campaign Call Logs',
                       style:
                           TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
                     ),
@@ -182,6 +182,15 @@ class _CampaignDetailView extends StatelessWidget {
                       ),
                     ),
                   ],
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  onChanged: (q) =>
+                      context.read<CampaignDetailCubit>().setSearchQuery(q),
+                  decoration: const InputDecoration(
+                    hintText: 'Filter this campaign\'s logs by name or number...',
+                    prefixIcon: Icon(Icons.search_rounded),
+                  ),
                 ),
                 const SizedBox(height: 10),
                 SingleChildScrollView(

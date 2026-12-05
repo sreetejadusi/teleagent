@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../core/theme/app_theme.dart';
+import '../blocs/recordings/recordings_bloc.dart';
 import '../blocs/settings/settings_bloc.dart';
 import '../blocs/shell/shell_cubit.dart';
+import '../pages/recordings_page.dart';
 
 class AppDrawer extends StatelessWidget {
   const AppDrawer({super.key});
@@ -15,9 +17,17 @@ class AppDrawer extends StatelessWidget {
 
     return Drawer(
       child: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
+        child: LayoutBuilder(
+          builder: (context, constraints) => SingleChildScrollView(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: constraints.maxHeight),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
               child: Container(
@@ -85,7 +95,24 @@ class AppDrawer extends StatelessWidget {
                 Navigator.of(context).pop();
               },
             ),
-            const Spacer(),
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: Divider(),
+            ),
+            _DrawerItem(
+              icon: Icons.mic_rounded,
+              label:
+                  'Voice Recordings (${context.select((RecordingsBloc b) => b.state.recordings.length)})',
+              selected: false,
+              onTap: () {
+                Navigator.of(context).pop();
+                Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const RecordingsPage()),
+                );
+              },
+            ),
+                    ],
+                  ),
             Padding(
               padding: const EdgeInsets.all(16),
               child: Container(
@@ -129,7 +156,10 @@ class AppDrawer extends StatelessWidget {
                 ),
               ),
             ),
-          ],
+                ],
+              ),
+            ),
+          ),
         ),
       ),
     );

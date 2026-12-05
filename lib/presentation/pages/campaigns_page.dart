@@ -6,7 +6,9 @@ import '../../core/theme/app_theme.dart';
 import '../../core/utils/duration_formatter.dart';
 import '../../domain/entities/campaign_entity.dart';
 import '../blocs/campaigns/campaigns_bloc.dart';
+import '../blocs/logs/logs_bloc.dart';
 import '../blocs/settings/settings_bloc.dart';
+import '../blocs/shell/shell_cubit.dart';
 import '../widgets/empty_state_view.dart';
 import '../widgets/outcome_badge.dart';
 import '../widgets/preflight_dialog.dart';
@@ -103,6 +105,14 @@ class CampaignsPage extends StatelessWidget {
                         onPause: () => context
                             .read<CampaignsBloc>()
                             .add(const PauseActiveCampaignEvent()),
+                        onViewLogs: () {
+                          context
+                              .read<LogsBloc>()
+                              .add(CampaignFilterChanged(campaign.id));
+                          context
+                              .read<ShellCubit>()
+                              .selectTab(AppTab.callLogs);
+                        },
                         onDelete: () => _confirmDelete(context, campaign),
                       );
                     },
@@ -234,6 +244,7 @@ class _CampaignCard extends StatelessWidget {
   final VoidCallback onTap;
   final VoidCallback onLaunchOrResume;
   final VoidCallback onPause;
+  final VoidCallback onViewLogs;
   final VoidCallback onDelete;
 
   const _CampaignCard({
@@ -241,6 +252,7 @@ class _CampaignCard extends StatelessWidget {
     required this.onTap,
     required this.onLaunchOrResume,
     required this.onPause,
+    required this.onViewLogs,
     required this.onDelete,
   });
 
@@ -327,6 +339,12 @@ class _CampaignCard extends StatelessWidget {
                     ),
                   ),
                   const Spacer(),
+                  TextButton.icon(
+                    onPressed: onViewLogs,
+                    icon: const Icon(Icons.list_alt_rounded, size: 17),
+                    label: const Text('Logs'),
+                  ),
+                  const SizedBox(width: 4),
                   if (isRunning)
                     FilledButton.tonalIcon(
                       onPressed: onPause,

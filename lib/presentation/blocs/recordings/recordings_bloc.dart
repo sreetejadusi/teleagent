@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:uuid/uuid.dart';
@@ -58,6 +59,14 @@ class DeleteRecordingClip extends RecordingsEvent {
   const DeleteRecordingClip(this.id);
   @override
   List<Object?> get props => [id];
+}
+
+class RenameRecordingClip extends RecordingsEvent {
+  final String id;
+  final String newTitle;
+  const RenameRecordingClip({required this.id, required this.newTitle});
+  @override
+  List<Object?> get props => [id, newTitle];
 }
 
 class _AmplitudeUpdated extends RecordingsEvent {
@@ -159,6 +168,7 @@ class RecordingsBloc extends Bloc<RecordingsEvent, RecordingsState> {
     on<PlayRecordingPreview>(_onPlayPreview);
     on<StopRecordingPreview>(_onStopPreview);
     on<DeleteRecordingClip>(_onDelete);
+    on<RenameRecordingClip>(_onRename);
     on<_AmplitudeUpdated>(_onAmplitudeUpdated);
     on<_PreviewTick>(_onPreviewTick);
 
@@ -325,11 +335,31 @@ class RecordingsBloc extends Bloc<RecordingsEvent, RecordingsState> {
     if (state.playingRecordingId == event.id) {
       await _nativeRepo.stopPreviewAudio();
     }
+    final existing = _repository.getById(event.id);
     await _repository.delete(event.id);
+    if (existing != null &&
+        existing.filePath.contains('teleagent_recordings')) {
+      try {
+        final f = File(existing.filePath);
+        if (await f.exists()) {
+          await f.delete();
+        }
+      } catch (_) {}
+    }
     emit(state.copyWith(
       recordings: _repository.getAllRecentFirst(),
       clearPlayingRecording: state.playingRecordingId == event.id,
     ));
+  }
+
+  Future<void> _onRename(
+    RenameRecordingClip event,
+    Emitter<RecordingsState> emit,
+  ) async {
+    final clean = event.newTitle.trim();
+    if (clean.isEmpty) return;
+    await _repository.rename(event.id, clean);
+    emit(state.copyWith(recordings: _repository.getAllRecentFirst()));
   }
 
   void _onAmplitudeUpdated(

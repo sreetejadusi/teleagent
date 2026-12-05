@@ -13,6 +13,7 @@ import '../blocs/recordings/recordings_bloc.dart';
 import '../blocs/settings/settings_bloc.dart';
 import '../widgets/audio_recorder_sheet.dart';
 import '../widgets/preflight_dialog.dart';
+import '../widgets/recording_tile.dart';
 
 class CampaignWizardPage extends StatefulWidget {
   final ServiceLocator locator;
@@ -543,97 +544,11 @@ class _CampaignWizardPageState extends State<CampaignWizardPage> {
             else
               ...recState.recordings.map((rec) {
                 final selected = _selectedRecording?.id == rec.id;
-                final isPlaying = recState.playingRecordingId == rec.id;
-                final progress = isPlaying && recState.previewTotalMs > 0
-                    ? (recState.previewPlayedMs / recState.previewTotalMs)
-                        .clamp(0.0, 1.0)
-                    : 0.0;
-
-                return Card(
-                  margin: const EdgeInsets.only(bottom: 10),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(18),
-                    side: BorderSide(
-                      color: selected
-                          ? AppColors.primary
-                          : Theme.of(context).colorScheme.outlineVariant,
-                      width: selected ? 2 : 1,
-                    ),
-                  ),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(18),
-                    onTap: () => setState(() => _selectedRecording = rec),
-                    child: Padding(
-                      padding: const EdgeInsets.all(14),
-                      child: Column(
-                        children: [
-                          Row(
-                            children: [
-                              IconButton.filledTonal(
-                                onPressed: () => context
-                                    .read<RecordingsBloc>()
-                                    .add(PlayRecordingPreview(rec)),
-                                icon: Icon(
-                                  isPlaying
-                                      ? Icons.stop_rounded
-                                      : Icons.play_arrow_rounded,
-                                  color: AppColors.primary,
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      rec.title,
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.w700,
-                                        fontSize: 14.5,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 3),
-                                    Text(
-                                      '${DurationFormatter.mmssFromMs(rec.durationMs)} (${rec.durationSeconds.toStringAsFixed(1)}s) • ${rec.source == RecordingSource.mic ? 'Mic Recording' : 'Imported'}',
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        color: Theme.of(context)
-                                            .colorScheme
-                                            .onSurfaceVariant,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              Icon(
-                                selected
-                                    ? Icons.radio_button_checked_rounded
-                                    : Icons.radio_button_off_rounded,
-                                color: selected
-                                    ? AppColors.primary
-                                    : Theme.of(context)
-                                        .colorScheme
-                                        .onSurfaceVariant,
-                              ),
-                            ],
-                          ),
-                          if (isPlaying) ...[
-                            const SizedBox(height: 8),
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(4),
-                              child: LinearProgressIndicator(
-                                value: progress,
-                                minHeight: 4,
-                                valueColor: const AlwaysStoppedAnimation<Color>(
-                                  AppColors.primary,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ),
+                return RecordingTile(
+                  recording: rec,
+                  selectable: true,
+                  selected: selected,
+                  onSelect: () => setState(() => _selectedRecording = rec),
                 );
               }),
           ],
@@ -818,10 +733,15 @@ class _CampaignWizardPageState extends State<CampaignWizardPage> {
     if (file == null || file.path == null || !context.mounted) return;
 
     final baseName = file.name.replaceAll(RegExp(r'\.[^.]+$'), '');
+    final chosenName = await showNameAudioDialog(
+      context,
+      initialName: baseName,
+    );
+    if (chosenName == null || !context.mounted) return;
     context.read<RecordingsBloc>().add(
           ImportAudioClip(
             sourcePath: file.path!,
-            title: baseName,
+            title: chosenName,
           ),
         );
   }

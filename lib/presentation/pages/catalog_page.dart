@@ -345,152 +345,41 @@ class _CatalogPageState extends State<CatalogPage> {
   }
 
   Future<void> _showBulkPasteDialog(BuildContext context) async {
-    final controller = TextEditingController();
-    await showDialog<void>(
+    final raw = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Bulk Paste Numbers'),
-        content: TextField(
-          controller: controller,
-          maxLines: 7,
-          decoration: const InputDecoration(
-            hintText:
-                'Paste numbers separated by commas or newlines:\n\n+91 98765 43210\nRavi Kumar, 9876501234, VIP',
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () {
-              final raw = controller.text;
-              Navigator.of(ctx).pop();
-              if (raw.trim().isNotEmpty) {
-                context.read<ContactsBloc>().add(ImportContactsBulkPaste(raw));
-              }
-            },
-            child: const Text('Import'),
-          ),
-        ],
-      ),
+      builder: (_) => const _BulkPasteDialog(),
     );
-    controller.dispose();
+    if (raw != null && raw.trim().isNotEmpty && context.mounted) {
+      context.read<ContactsBloc>().add(ImportContactsBulkPaste(raw));
+    }
   }
 
   Future<void> _showSingleEntryDialog(BuildContext context) async {
-    final nameCtrl = TextEditingController();
-    final phoneCtrl = TextEditingController();
-    final tagsCtrl = TextEditingController();
-    final notesCtrl = TextEditingController();
-
-    await showDialog<void>(
+    final entry = await showDialog<
+        ({String name, String phone, List<String> tags, String notes})>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Add Customer'),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: nameCtrl,
-                textCapitalization: TextCapitalization.words,
-                decoration: const InputDecoration(labelText: 'Customer Name'),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: phoneCtrl,
-                keyboardType: TextInputType.phone,
-                decoration: const InputDecoration(
-                  labelText: 'Phone Number *',
-                  hintText: '+91 98765 43210',
-                ),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: tagsCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'Tags (comma separated)',
-                  hintText: 'VIP, Lead',
-                ),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: notesCtrl,
-                decoration: const InputDecoration(labelText: 'Notes'),
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () {
-              final phone = phoneCtrl.text.trim();
-              if (phone.isEmpty) return;
-              final tags = tagsCtrl.text
-                  .split(',')
-                  .map((e) => e.trim())
-                  .where((e) => e.isNotEmpty)
-                  .toList();
-              Navigator.of(ctx).pop();
-              context.read<ContactsBloc>().add(
-                    AddSingleContact(
-                      name: nameCtrl.text,
-                      phoneNumber: phone,
-                      tags: tags,
-                      notes: notesCtrl.text,
-                    ),
-                  );
-            },
-            child: const Text('Save'),
-          ),
-        ],
-      ),
+      builder: (_) => const _SingleEntryDialog(),
     );
-
-    nameCtrl.dispose();
-    phoneCtrl.dispose();
-    tagsCtrl.dispose();
-    notesCtrl.dispose();
+    if (entry != null && context.mounted) {
+      context.read<ContactsBloc>().add(
+            AddSingleContact(
+              name: entry.name,
+              phoneNumber: entry.phone,
+              tags: entry.tags,
+              notes: entry.notes,
+            ),
+          );
+    }
   }
 
   Future<void> _showBulkTagDialog(BuildContext context) async {
-    final tagCtrl = TextEditingController();
-    await showDialog<void>(
+    final tag = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Add Tag to Selected'),
-        content: TextField(
-          controller: tagCtrl,
-          decoration: const InputDecoration(
-            labelText: 'Tag Name',
-            hintText: 'e.g. FollowUp',
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () {
-              final tag = tagCtrl.text.trim();
-              Navigator.of(ctx).pop();
-              if (tag.isNotEmpty) {
-                context.read<ContactsBloc>().add(BulkTagContacts(tag));
-              }
-            },
-            child: const Text('Apply Tag'),
-          ),
-        ],
-      ),
+      builder: (_) => const _BulkTagDialog(),
     );
-    tagCtrl.dispose();
+    if (tag != null && tag.isNotEmpty && context.mounted) {
+      context.read<ContactsBloc>().add(BulkTagContacts(tag));
+    }
   }
 
   Future<void> _confirmBulkDelete(
@@ -720,6 +609,177 @@ class _ContactCard extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _BulkPasteDialog extends StatefulWidget {
+  const _BulkPasteDialog();
+
+  @override
+  State<_BulkPasteDialog> createState() => _BulkPasteDialogState();
+}
+
+class _BulkPasteDialogState extends State<_BulkPasteDialog> {
+  final _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Bulk Paste Numbers'),
+      content: TextField(
+        controller: _controller,
+        maxLines: 7,
+        decoration: const InputDecoration(
+          hintText:
+              'Paste numbers separated by commas or newlines:\n\n+91 98765 43210\nRavi Kumar, 9876501234, VIP',
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(_controller.text),
+          child: const Text('Import'),
+        ),
+      ],
+    );
+  }
+}
+
+class _SingleEntryDialog extends StatefulWidget {
+  const _SingleEntryDialog();
+
+  @override
+  State<_SingleEntryDialog> createState() => _SingleEntryDialogState();
+}
+
+class _SingleEntryDialogState extends State<_SingleEntryDialog> {
+  final _nameCtrl = TextEditingController();
+  final _phoneCtrl = TextEditingController();
+  final _tagsCtrl = TextEditingController();
+  final _notesCtrl = TextEditingController();
+
+  @override
+  void dispose() {
+    _nameCtrl.dispose();
+    _phoneCtrl.dispose();
+    _tagsCtrl.dispose();
+    _notesCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Add Customer'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: _nameCtrl,
+              textCapitalization: TextCapitalization.words,
+              decoration: const InputDecoration(labelText: 'Customer Name'),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _phoneCtrl,
+              keyboardType: TextInputType.phone,
+              decoration: const InputDecoration(
+                labelText: 'Phone Number *',
+                hintText: '+91 98765 43210',
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _tagsCtrl,
+              decoration: const InputDecoration(
+                labelText: 'Tags (comma separated)',
+                hintText: 'VIP, Lead',
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _notesCtrl,
+              decoration: const InputDecoration(labelText: 'Notes'),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () {
+            final phone = _phoneCtrl.text.trim();
+            if (phone.isEmpty) return;
+            final tags = _tagsCtrl.text
+                .split(',')
+                .map((e) => e.trim())
+                .where((e) => e.isNotEmpty)
+                .toList();
+            Navigator.of(context).pop((
+              name: _nameCtrl.text,
+              phone: phone,
+              tags: tags,
+              notes: _notesCtrl.text,
+            ));
+          },
+          child: const Text('Save'),
+        ),
+      ],
+    );
+  }
+}
+
+class _BulkTagDialog extends StatefulWidget {
+  const _BulkTagDialog();
+
+  @override
+  State<_BulkTagDialog> createState() => _BulkTagDialogState();
+}
+
+class _BulkTagDialogState extends State<_BulkTagDialog> {
+  final _tagCtrl = TextEditingController();
+
+  @override
+  void dispose() {
+    _tagCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Add Tag to Selected'),
+      content: TextField(
+        controller: _tagCtrl,
+        decoration: const InputDecoration(
+          labelText: 'Tag Name',
+          hintText: 'e.g. FollowUp',
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(_tagCtrl.text.trim()),
+          child: const Text('Apply Tag'),
+        ),
+      ],
     );
   }
 }

@@ -319,10 +319,11 @@ class MainActivity : FlutterActivity() {
                 result.success(true)
             }
 
-            "testLoopbackAudio" -> {
+            "testLoopbackAudio", "testLoopbackClarity" -> {
                 val path = call.argument<String>("filePath")
                 val mode = call.argument<String>("audioMode") ?: TeleAgentConfig.AUDIO_MODE_WIRED_LOOPBACK
-                val gain = call.argument<Int>("gainPercent") ?: 25
+                val defaultGain = if (mode == TeleAgentConfig.AUDIO_MODE_SPEAKERPHONE) 85 else 45
+                val gain = call.argument<Int>("gainPercent") ?: defaultGain
                 audioController.playPreviewOrTestAudio(
                     filePath = path,
                     mode = mode,

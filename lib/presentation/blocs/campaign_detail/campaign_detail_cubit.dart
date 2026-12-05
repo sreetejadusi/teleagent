@@ -16,6 +16,7 @@ class CampaignDetailState extends Equatable {
   final List<CampaignLogEntity> filteredLogs;
   final CampaignAnalytics? analytics;
   final DrilldownFilter filter;
+  final String searchQuery;
   final Set<String> dncContactIds;
 
   const CampaignDetailState({
@@ -24,6 +25,7 @@ class CampaignDetailState extends Equatable {
     this.filteredLogs = const [],
     this.analytics,
     this.filter = DrilldownFilter.all,
+    this.searchQuery = '',
     this.dncContactIds = const {},
   });
 
@@ -33,6 +35,7 @@ class CampaignDetailState extends Equatable {
     List<CampaignLogEntity>? filteredLogs,
     CampaignAnalytics? analytics,
     DrilldownFilter? filter,
+    String? searchQuery,
     Set<String>? dncContactIds,
   }) {
     return CampaignDetailState(
@@ -41,6 +44,7 @@ class CampaignDetailState extends Equatable {
       filteredLogs: filteredLogs ?? this.filteredLogs,
       analytics: analytics ?? this.analytics,
       filter: filter ?? this.filter,
+      searchQuery: searchQuery ?? this.searchQuery,
       dncContactIds: dncContactIds ?? this.dncContactIds,
     );
   }
@@ -52,6 +56,7 @@ class CampaignDetailState extends Equatable {
         filteredLogs,
         analytics,
         filter,
+        searchQuery,
         dncContactIds,
       ];
 }
@@ -98,25 +103,30 @@ class CampaignDetailCubit extends Cubit<CampaignDetailState> {
     emit(_applyFilter(state.copyWith(filter: filter)));
   }
 
+  void setSearchQuery(String query) {
+    emit(_applyFilter(state.copyWith(searchQuery: query)));
+  }
+
   Future<void> toggleContactDnc(String contactId, bool makeDnc) async {
     await _contactsRepo.toggleDnc(contactId, makeDnc);
     refresh();
   }
 
   CampaignDetailState _applyFilter(CampaignDetailState s) {
+    final q = s.searchQuery.trim().toLowerCase();
     final filtered = s.allLogs.where((log) {
-      switch (s.filter) {
-        case DrilldownFilter.all:
-          return true;
-        case DrilldownFilter.fullListen:
-          return log.outcome == CallOutcome.fullListen;
-        case DrilldownFilter.earlyHangup:
-          return log.outcome == CallOutcome.earlyHangup;
-        case DrilldownFilter.unanswered:
-          return log.outcome == CallOutcome.unanswered ||
-              log.outcome == CallOutcome.busyRejected ||
-              log.outcome == CallOutcome.failed;
-      }
+      final matchesFilter = switch (s.filter) {
+        DrilldownFilter.all => true,
+        DrilldownFilter.fullListen => log.outcome == CallOutcome.fullListen,
+        DrilldownFilter.earlyHangup => log.outcome == CallOutcome.earlyHangup,
+        DrilldownFilter.unanswered => log.outcome == CallOutcome.unanswered ||
+            log.outcome == CallOutcome.busyRejected ||
+            log.outcome == CallOutcome.failed,
+      };
+      if (!matchesFilter) return false;
+      if (q.isEmpty) return true;
+      return log.contactName.toLowerCase().contains(q) ||
+          log.phoneNumber.toLowerCase().contains(q);
     }).toList();
     return s.copyWith(filteredLogs: filtered);
   }

@@ -1,17 +1,25 @@
 import 'dart:async';
-import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hive/hive.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:teleagent/core/di/service_locator.dart';
 import 'package:teleagent/core/theme/app_theme.dart';
+import 'package:teleagent/core/utils/phone_normalizer.dart';
+import 'package:teleagent/domain/entities/app_settings_entity.dart';
 import 'package:teleagent/domain/entities/campaign_entity.dart';
 import 'package:teleagent/domain/entities/campaign_log_entity.dart';
 import 'package:teleagent/domain/entities/contact_entity.dart';
 import 'package:teleagent/domain/entities/native_campaign_event.dart';
 import 'package:teleagent/domain/entities/preflight_status.dart';
+import 'package:teleagent/domain/entities/recording_entity.dart';
+import 'package:teleagent/domain/repositories/campaigns_repository.dart';
+import 'package:teleagent/domain/repositories/contacts_repository.dart';
+import 'package:teleagent/domain/repositories/export_repository.dart';
+import 'package:teleagent/domain/repositories/logs_repository.dart';
 import 'package:teleagent/domain/repositories/native_telephony_repository.dart';
+import 'package:teleagent/domain/repositories/recordings_repository.dart';
+import 'package:teleagent/domain/repositories/settings_repository.dart';
 import 'package:teleagent/main.dart';
 import 'package:teleagent/presentation/blocs/campaigns/campaigns_bloc.dart';
 import 'package:teleagent/presentation/blocs/contacts/contacts_bloc.dart';
@@ -20,13 +28,177 @@ import 'package:teleagent/presentation/blocs/recordings/recordings_bloc.dart';
 import 'package:teleagent/presentation/blocs/settings/settings_bloc.dart';
 import 'package:teleagent/presentation/blocs/shell/shell_cubit.dart';
 import 'package:teleagent/presentation/pages/home_shell_page.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:teleagent/presentation/pages/recordings_page.dart';
 
 class MockNativeTelephonyRepository extends Mock
     implements NativeTelephonyRepository {}
 
+class MockExportRepository extends Mock implements ExportRepository {}
+
+class InMemoryContactsRepository implements ContactsRepository {
+  final Map<String, ContactEntity> _items = {};
+
+  @override
+  List<ContactEntity> getAll() => _items.values.toList();
+
+  @override
+  ContactEntity? getById(String id) => _items[id];
+
+  @override
+  Future<void> save(ContactEntity contact) async {
+    _items[contact.id] = contact;
+  }
+
+  @override
+  Future<({int added, int skippedDuplicates})> saveManyDeduplicated(
+    List<ContactEntity> candidates,
+  ) async {
+    final existing = _items.values
+        .map((c) => PhoneNormalizer.dedupeKey(c.phoneNumber))
+        .toSet();
+    var added = 0;
+    var skipped = 0;
+    for (final c in candidates) {
+      final key = PhoneNormalizer.dedupeKey(c.phoneNumber);
+      if (existing.contains(key)) {
+        skipped++;
+      } else {
+        existing.add(key);
+        _items[c.id] = c;
+        added++;
+      }
+    }
+    return (added: added, skippedDuplicates: skipped);
+  }
+
+  @override
+  Future<void> toggleDnc(String contactId, bool isDnc) async {
+    final c = _items[contactId];
+    if (c != null) _items[contactId] = c.copyWith(isDnc: isDnc);
+  }
+
+  @override
+  Future<void> incrementCallCount(String contactId) async {
+    final c = _items[contactId];
+    if (c != null) {
+      _items[contactId] = c.copyWith(callHistoryCount: c.callHistoryCount + 1);
+    }
+  }
+
+  @override
+  Future<void> bulkAddTag(List<String> contactIds, String tag) async {}
+
+  @override
+  Future<void> deleteMany(List<String> contactIds) async {
+    for (final id in contactIds) {
+      _items.remove(id);
+    }
+  }
+}
+
+class InMemoryRecordingsRepository implements RecordingsRepository {
+  final Map<String, RecordingEntity> _items = {};
+
+  @override
+  List<RecordingEntity> getAllRecentFirst() =>
+      _items.values.toList()..sort((a, b) => b.lastUsedAt.compareTo(a.lastUsedAt));
+
+  @override
+  RecordingEntity? getById(String id) => _items[id];
+
+  @override
+  Future<void> save(RecordingEntity recording) async {
+    _items[recording.id] = recording;
+  }
+
+  @override
+  Future<void> rename(String id, String newTitle) async {
+    final r = _items[id];
+    if (r != null && newTitle.trim().isNotEmpty) {
+      _items[id] = r.copyWith(title: newTitle.trim());
+    }
+  }
+
+  @override
+  Future<void> markUsed(String id) async {}
+
+  @override
+  Future<void> delete(String id) async {
+    _items.remove(id);
+  }
+}
+
+class InMemoryCampaignsRepository implements CampaignsRepository {
+  final Map<String, CampaignEntity> _items = {};
+
+  @override
+  List<CampaignEntity> getAllNewestFirst() =>
+      _items.values.toList()..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+
+  @override
+  CampaignEntity? getById(String id) => _items[id];
+
+  @override
+  CampaignEntity? getActiveBannerCampaign() {
+    for (final c in getAllNewestFirst()) {
+      if (c.status.isActiveBannerVisible) return c;
+    }
+    return null;
+  }
+
+  @override
+  Future<void> save(CampaignEntity campaign) async {
+    _items[campaign.id] = campaign;
+  }
+
+  @override
+  Future<void> delete(String campaignId) async {
+    _items.remove(campaignId);
+  }
+}
+
+class InMemoryLogsRepository implements LogsRepository {
+  final Map<String, CampaignLogEntity> _items = {};
+
+  @override
+  List<CampaignLogEntity> getAllNewestFirst() =>
+      _items.values.toList()..sort((a, b) => b.timestamp.compareTo(a.timestamp));
+
+  @override
+  List<CampaignLogEntity> getByCampaignId(String campaignId) =>
+      getAllNewestFirst().where((l) => l.campaignId == campaignId).toList();
+
+  @override
+  Future<void> saveLog(CampaignLogEntity log) async {
+    _items[log.id] = log;
+  }
+
+  @override
+  Future<void> saveLogs(List<CampaignLogEntity> logs) async {
+    for (final l in logs) {
+      _items[l.id] = l;
+    }
+  }
+
+  @override
+  Future<void> deleteByCampaignId(String campaignId) async {
+    _items.removeWhere((_, l) => l.campaignId == campaignId);
+  }
+}
+
+class InMemorySettingsRepository implements SettingsRepository {
+  AppSettingsEntity _settings = const AppSettingsEntity();
+
+  @override
+  AppSettingsEntity getSettings() => _settings;
+
+  @override
+  Future<void> saveSettings(AppSettingsEntity settings) async {
+    _settings = settings;
+  }
+}
+
 void main() {
-  late Directory tempDir;
   late ServiceLocator locator;
   late MockNativeTelephonyRepository mockNative;
   late StreamController<LiveCampaignSnapshot> campaignCtrl;
@@ -35,10 +207,7 @@ void main() {
   late StreamController<Map<String, dynamic>> hwCtrl;
   late StreamController<String> openCtrl;
 
-  setUp(() async {
-    tempDir = await Directory.systemTemp.createTemp('teleagent_ui_test_');
-    locator = await ServiceLocator.create(testHivePath: tempDir.path);
-
+  setUp(() {
     mockNative = MockNativeTelephonyRepository();
     campaignCtrl = StreamController<LiveCampaignSnapshot>.broadcast();
     ampCtrl = StreamController<Map<String, dynamic>>.broadcast();
@@ -59,6 +228,7 @@ void main() {
     when(() => mockNative.reconcileNativeState())
         .thenAnswer((_) async => const NativeReconciliationResult());
     when(() => mockNative.ackSyncedLogs(any())).thenAnswer((_) async {});
+    when(() => mockNative.stopPreviewAudio()).thenAnswer((_) async {});
     when(() => mockNative.pauseCampaign(reason: any(named: 'reason')))
         .thenAnswer((_) async {});
     when(() => mockNative.updateLiveSettings(
@@ -68,6 +238,16 @@ void main() {
           maxRingTimeoutSeconds: any(named: 'maxRingTimeoutSeconds'),
           muted: any(named: 'muted'),
         )).thenAnswer((_) async {});
+
+    locator = ServiceLocator.testing(
+      contactsRepository: InMemoryContactsRepository(),
+      recordingsRepository: InMemoryRecordingsRepository(),
+      campaignsRepository: InMemoryCampaignsRepository(),
+      logsRepository: InMemoryLogsRepository(),
+      settingsRepository: InMemorySettingsRepository(),
+      nativeTelephonyRepository: mockNative,
+      exportRepository: MockExportRepository(),
+    );
   });
 
   tearDown(() async {
@@ -76,14 +256,10 @@ void main() {
     await previewCtrl.close();
     await hwCtrl.close();
     await openCtrl.close();
-    await Hive.close();
-    if (await tempDir.exists()) {
-      await tempDir.delete(recursive: true);
-    }
   });
 
   testWidgets(
-      'renders TeleAgent with #FF4A68 primary theme, sticky banner across tabs, and drawer navigation',
+      'renders TeleAgent with #FF4A68 primary theme, sticky banner across tabs, and drawer logo',
       (tester) async {
     final now = DateTime.now();
     await locator.contactsRepository.save(
@@ -133,7 +309,7 @@ void main() {
           cooldownRemainingSeconds: 0,
           simSlotIndex: 0,
           audioMode: 'WIRED_LOOPBACK',
-          playbackGain: 25,
+          playbackGain: 45,
           muted: true,
           updatedAtMs: 1,
         ),
@@ -184,6 +360,12 @@ void main() {
 
     await tester.pumpAndSettle();
 
+    // AppBar has clean title without logo
+    expect(
+      find.descendant(of: find.byType(AppBar), matching: find.byType(Image)),
+      findsNothing,
+    );
+
     // Primary color check (#FF4A68)
     expect(AppTheme.light().colorScheme.primary, const Color(0xFFFF4A68));
 
@@ -193,9 +375,13 @@ void main() {
     expect(find.text('Ravi Kumar • +91 98765 43210'), findsOneWidget);
     expect(find.text('0 / 1'), findsOneWidget);
 
-    // Open drawer and switch to Catalog tab -> banner remains visible!
+    // Open drawer: verify logo is inside Drawer, then switch to Catalog tab -> banner remains visible!
     await tester.tap(find.byTooltip('Open navigation menu'));
     await tester.pumpAndSettle();
+    expect(
+      find.descendant(of: find.byType(Drawer), matching: find.byType(Image)),
+      findsOneWidget,
+    );
     expect(find.text('Catalog'), findsOneWidget);
     await tester.tap(find.text('Catalog'));
     await tester.pumpAndSettle();
@@ -209,7 +395,8 @@ void main() {
     verify(() => mockNative.updateLiveSettings(muted: false)).called(1);
   });
 
-  test('reconciles native pending logs into Hive and retries unanswered', () async {
+  test('reconciles native pending logs into repository and retries unanswered',
+      () async {
     final now = DateTime.now();
     await locator.contactsRepository.save(
       ContactEntity(
@@ -270,7 +457,7 @@ void main() {
           cooldownRemainingSeconds: 0,
           simSlotIndex: 0,
           audioMode: 'WIRED_LOOPBACK',
-          playbackGain: 25,
+          playbackGain: 45,
           muted: true,
           updatedAtMs: 1,
         ),
@@ -287,7 +474,7 @@ void main() {
     );
 
     bloc.add(const LoadAndReconcileCampaigns());
-    await Future<void>.delayed(const Duration(milliseconds: 50));
+    await Future<void>.delayed(const Duration(milliseconds: 30));
 
     expect(locator.logsRepository.getByCampaignId('camp2').length, 1);
     expect(locator.contactsRepository.getById('c1')?.callHistoryCount, 1);
@@ -297,12 +484,106 @@ void main() {
     expect(source.status, CampaignStatus.completed);
 
     bloc.add(RetryUnansweredCampaignEvent(source));
-    await Future<void>.delayed(const Duration(milliseconds: 50));
+    await Future<void>.delayed(const Duration(milliseconds: 30));
 
     final allCamps = locator.campaignsRepository.getAllNewestFirst();
     expect(allCamps.length, 2);
     expect(allCamps.any((c) => c.name == 'Promo Run (Retry)'), isTrue);
     await bloc.close();
+  });
+
+  testWidgets('RecordingsPage supports renaming and deleting recordings',
+      (tester) async {
+    final now = DateTime.now();
+    await locator.recordingsRepository.save(
+      RecordingEntity(
+        id: 'rec-1',
+        title: 'Initial Intro',
+        filePath: '/tmp/rec1.m4a',
+        durationMs: 12000,
+        source: RecordingSource.mic,
+        createdAt: now,
+        lastUsedAt: now,
+      ),
+    );
+
+    await tester.pumpWidget(
+      BlocProvider(
+        create: (_) => RecordingsBloc(
+          repository: locator.recordingsRepository,
+          nativeRepo: mockNative,
+        )..add(const LoadRecordings()),
+        child: MaterialApp(
+          theme: AppTheme.light(),
+          home: const RecordingsPage(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Initial Intro'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Rename Recording'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Updated Intro');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(find.text('Updated Intro'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Delete Recording'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+    expect(find.text('Updated Intro'), findsNothing);
+  });
+
+  test('LogsBloc filters between all campaigns and a specific campaign',
+      () async {
+    final now = DateTime.now();
+    await locator.logsRepository.saveLogs([
+      CampaignLogEntity(
+        id: 'l-a',
+        campaignId: 'camp-a',
+        contactId: 'c1',
+        contactName: 'Alice',
+        phoneNumber: '+919800000001',
+        ringDurationMs: 2000,
+        talkDurationMs: 10000,
+        recordingDurationMs: 10000,
+        listenPercentage: 100,
+        outcome: CallOutcome.fullListen,
+        simSlotUsed: 0,
+        timestamp: now,
+      ),
+      CampaignLogEntity(
+        id: 'l-b',
+        campaignId: 'camp-b',
+        contactId: 'c2',
+        contactName: 'Bob',
+        phoneNumber: '+919800000002',
+        ringDurationMs: 30000,
+        talkDurationMs: 0,
+        recordingDurationMs: 10000,
+        listenPercentage: 0,
+        outcome: CallOutcome.unanswered,
+        simSlotUsed: 1,
+        timestamp: now.subtract(const Duration(minutes: 2)),
+      ),
+    ]);
+
+    final logsBloc = LogsBloc(locator.logsRepository)..add(const LoadAllLogs());
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(logsBloc.state.filteredLogs.length, 2);
+
+    logsBloc.add(const CampaignFilterChanged('camp-a'));
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(logsBloc.state.filteredLogs.length, 1);
+    expect(logsBloc.state.filteredLogs.first.contactName, 'Alice');
+
+    logsBloc.add(const CampaignFilterChanged(null));
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(logsBloc.state.filteredLogs.length, 2);
+    await logsBloc.close();
   });
 
   test('TeleAgentApp references app name constant', () {

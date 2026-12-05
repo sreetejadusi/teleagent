@@ -523,7 +523,7 @@ class AppSettingsModelAdapter extends TypeAdapter<AppSettingsModel> {
       defaultSimSlot: fields[0] as int? ?? 0,
       defaultCooldownSeconds: fields[1] as int? ?? 60,
       audioInjectionModeWire: fields[2] as String? ?? 'WIRED_LOOPBACK',
-      calibratedGainPercent: fields[3] as int? ?? 25,
+      calibratedGainPercent: fields[3] as int? ?? 45,
       hangupDelayMs: fields[4] as int? ?? 1000,
       maxRingTimeoutSeconds: fields[5] as int? ?? 30,
       isMutedByDefault: fields[6] as bool? ?? true,

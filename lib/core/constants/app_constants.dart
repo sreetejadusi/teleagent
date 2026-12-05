@@ -18,8 +18,8 @@ class AppConstants {
 
   // Defaults
   static const int defaultCooldownSeconds = 60;
-  static const int defaultWiredGainPercent = 25;
-  static const int defaultSpeakerGainPercent = 80;
+  static const int defaultWiredGainPercent = 45;
+  static const int defaultSpeakerGainPercent = 85;
   static const int defaultHangupDelayMs = 1000;
   static const int defaultMaxRingTimeoutSeconds = 30;
   static const double fullListenThresholdPercent = 90.0;

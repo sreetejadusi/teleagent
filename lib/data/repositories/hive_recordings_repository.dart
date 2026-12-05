@@ -24,6 +24,16 @@ class HiveRecordingsRepository implements RecordingsRepository {
   }
 
   @override
+  Future<void> rename(String id, String newTitle) async {
+    final existing = _box.get(id);
+    if (existing == null) return;
+    final clean = newTitle.trim();
+    if (clean.isEmpty) return;
+    final updated = existing.toEntity().copyWith(title: clean);
+    await _box.put(id, RecordingModel.fromEntity(updated));
+  }
+
+  @override
   Future<void> markUsed(String id) async {
     final existing = _box.get(id);
     if (existing == null) return;

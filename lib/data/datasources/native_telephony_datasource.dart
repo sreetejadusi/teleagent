@@ -243,7 +243,7 @@ class NativeTelephonyDataSource {
     required AudioInjectionMode mode,
     required int gainPercent,
   }) async {
-    await _methodChannel.invokeMethod<bool>('testLoopbackAudio', {
+    await _methodChannel.invokeMethod<bool>('testLoopbackClarity', {
       'filePath': filePath,
       'audioMode': mode.wireValue,
       'gainPercent': gainPercent,

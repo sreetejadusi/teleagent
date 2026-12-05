@@ -13,7 +13,7 @@ class AudioRecorderSheet extends StatefulWidget {
 }
 
 class _AudioRecorderSheetState extends State<AudioRecorderSheet> {
-  final _titleController = TextEditingController(text: 'Campaign Voice Message');
+  final _titleController = TextEditingController();
 
   @override
   void dispose() {
@@ -54,7 +54,7 @@ class _AudioRecorderSheetState extends State<AudioRecorderSheet> {
               ),
               const SizedBox(height: 6),
               Text(
-                'Record directly with your microphone. Audio duration is measured automatically.',
+                'Record directly with your microphone. Name your recording before saving.',
                 style: TextStyle(
                   fontSize: 13,
                   color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -63,9 +63,10 @@ class _AudioRecorderSheetState extends State<AudioRecorderSheet> {
               const SizedBox(height: 16),
               TextField(
                 controller: _titleController,
-                enabled: !state.isRecording,
+                textCapitalization: TextCapitalization.sentences,
                 decoration: const InputDecoration(
-                  labelText: 'Recording Title',
+                  labelText: 'Recording Name',
+                  hintText: 'e.g., Weekend Sale Intro',
                   prefixIcon: Icon(Icons.title_rounded),
                 ),
               ),
